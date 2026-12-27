@@ -63,6 +63,7 @@ def _set_states(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.discharge", "0", {"unit_of_measurement": "W"})
     hass.states.async_set("sensor.load", "500", {"unit_of_measurement": "W"})
     hass.states.async_set("sensor.battery", "1200", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.meter_phase_a", "600", {"unit_of_measurement": "W"})
 
 
 async def _http_get(port: int, path: str) -> dict:
@@ -163,6 +164,8 @@ async def test_battery_meter_shares_port_with_inverter(
             "modbus_port": modbus_port,
             "modbus_address": 241,
             "p_grid_sensor": "sensor.battery",  # + = discharging (producing)
+            "grid_phases": "3",
+            "p_grid_phase_a": "sensor.meter_phase_a",
         },
     )
     inverter.add_to_hass(hass)
@@ -175,6 +178,9 @@ async def test_battery_meter_shares_port_with_inverter(
     assert await _modbus_float(reader, writer, 240, 40097) == -1500.0  # grid
     # A discharging battery at an external-generator meter reads as power towards the grid
     assert await _modbus_float(reader, writer, 241, 40097) == -1200.0
+    assert await _modbus_float(reader, writer, 241, 40099) == -600.0
+    assert await _modbus_float(reader, writer, 241, 40101) == -300.0
+    assert await _modbus_float(reader, writer, 241, 40103) == -300.0
     assert hass.states.get("sensor.ac_battery_meter_power").state == "-1200.0"
     assert hass.states.get("sensor.ac_battery_pv_power") is None  # inverter-only sensors not created
 

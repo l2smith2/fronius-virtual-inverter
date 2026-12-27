@@ -54,6 +54,19 @@ def test_three_phase_split_and_non_ascii_serial() -> None:
     assert block[(40052 - BLOCK_START) * 2 :].startswith(b"Zuhause S?d")
 
 
+def test_three_phase_sensor_values_are_preserved() -> None:
+    block = _meter(
+        {
+            "P_Grid": 3000.0,
+            "P_Grid_A": 1200.0,
+            "P_Grid_B": 900.0,
+            "P_Grid_C": 900.0,
+            "grid_phases": 3,
+        }
+    ).register_block()
+    assert [_float(block, a) for a in (40099, 40101, 40103)] == [1200.0, 900.0, 900.0]
+
+
 def test_read_window() -> None:
     meter = _meter({"P_Grid": 1.0})
     block = meter.register_block()

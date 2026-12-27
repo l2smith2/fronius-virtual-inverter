@@ -36,6 +36,7 @@ from custom_components.fronius_virtual_inverter.const import (
     ENTRY_TYPE_INVERTER,
     ENTRY_TYPE_METER,
     METER_ROLE_GENERATOR,
+    phase_key,
 )
 
 PKG = "custom_components.fronius_virtual_inverter"
@@ -151,7 +152,15 @@ async def test_meter_flow_shares_port_with_inverter_meter(hass: HomeAssistant) -
     assert result["description_placeholders"]["positive"].startswith("producing")
 
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_P_GRID_SENSOR: "sensor.battery", CONF_GRID_PHASES: "1", "meter_split": {}}
+        flow_id,
+        {
+            CONF_P_GRID_SENSOR: "sensor.battery",
+            CONF_GRID_PHASES: "3",
+            "meter_split": {},
+            "phase_power": {
+                phase_key("p_grid", phase): f"sensor.phase_{phase}" for phase in ("a", "b", "c")
+            },
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_ENTRY_TYPE: ENTRY_TYPE_METER, CONF_NAME: "AC Battery"}
@@ -161,7 +170,10 @@ async def test_meter_flow_shares_port_with_inverter_meter(hass: HomeAssistant) -
         CONF_MODBUS_ADDRESS: 241,
         CONF_P_GRID_SENSOR: "sensor.battery",
         CONF_P_GRID_INVERT: False,
-        CONF_GRID_PHASES: "1",
+        CONF_GRID_PHASES: "3",
+        phase_key("p_grid", "a"): "sensor.phase_a",
+        phase_key("p_grid", "b"): "sensor.phase_b",
+        phase_key("p_grid", "c"): "sensor.phase_c",
     }
 
 
@@ -249,7 +261,8 @@ async def test_meter_options_menu(hass: HomeAssistant) -> None:
         domain=DOMAIN, version=1, minor_version=2, title="bat",
         data={CONF_ENTRY_TYPE: ENTRY_TYPE_METER, CONF_NAME: "bat"},
         options={CONF_METER_ROLE: "generator", CONF_MODBUS_PORT: 502, CONF_MODBUS_ADDRESS: 241,
-                 CONF_P_GRID_SENSOR: "sensor.battery"},
+                 CONF_P_GRID_SENSOR: "sensor.battery", CONF_GRID_PHASES: "3",
+                 phase_key("p_grid", "a"): "sensor.phase_a"},
     )
     entry.add_to_hass(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -257,11 +270,17 @@ async def test_meter_options_menu(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "meter_power"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_P_GRID_INVERT: True, CONF_GRID_PHASES: "1", "meter_split": {CONF_P_GRID_IMPORT_SENSOR: "sensor.charge"}},
+        {
+            CONF_P_GRID_INVERT: True,
+            CONF_GRID_PHASES: "1",
+            "meter_split": {CONF_P_GRID_IMPORT_SENSOR: "sensor.charge"},
+            "phase_power": {},
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_P_GRID_SENSOR not in entry.options
     assert entry.options[CONF_P_GRID_IMPORT_SENSOR] == "sensor.charge"
+    assert phase_key("p_grid", "a") not in entry.options
     assert entry.options[CONF_MODBUS_ADDRESS] == 241
 
 

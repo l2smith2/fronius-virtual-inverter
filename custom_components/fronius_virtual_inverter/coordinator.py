@@ -192,11 +192,38 @@ class FroniusVirtualInverterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # meter at a generator reads production as power flowing to the grid.
         if power is not None and not split and cfg.get(CONF_METER_ROLE) == METER_ROLE_GENERATOR:
             power = -power
-        return {
+        phases = 3 if cfg.get(CONF_GRID_PHASES) == "3" else 1
+        phase_invert = cfg.get(CONF_P_GRID_INVERT, False)
+        if not split and cfg.get(CONF_METER_ROLE) == METER_ROLE_GENERATOR:
+            phase_invert = not phase_invert
+        phase_values: dict[str, float | None] = {}
+        for phase in PHASES[:phases]:
+            phase_power = get_sensor_value(
+                self.hass, cfg.get(phase_key("p_grid", phase))
+            )
+            phase_values[f"P_Grid_{phase.upper()}"] = (
+                -phase_power if phase_power is not None and phase_invert else phase_power
+            )
+        if any(value is not None for value in phase_values.values()):
+            if power is None:
+                power = sum(value for value in phase_values.values() if value is not None)
+            missing = sum(value is None for value in phase_values.values())
+            if missing:
+                remainder = (
+                    power - sum(value for value in phase_values.values() if value is not None)
+                ) / missing
+                phase_values = {
+                    key: remainder if value is None else value
+                    for key, value in phase_values.items()
+                }
+        data = {
             "P_Grid": power,
-            "grid_phases": 3 if cfg.get(CONF_GRID_PHASES) == "3" else 1,
+            "grid_phases": phases,
             "modbus_address": int(cfg.get(CONF_MODBUS_ADDRESS, DEFAULT_MODBUS_ADDRESS)),
         }
+        if any(value is not None for value in phase_values.values()):
+            data.update(phase_values)
+        return data
 
     def _integrate_energy(self, data: dict[str, Any]) -> None:
         """Accumulate energy over the real time elapsed since the last sample."""

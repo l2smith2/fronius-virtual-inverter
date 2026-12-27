@@ -115,7 +115,7 @@
         },
         "data_description": {
           "p_grid_sensor": "Leave empty if you use separate inflow/outflow sensors below.",
-          "p_grid_invert": "Reverses the direction Fronius sees.",
+          "p_grid_invert": "Reverses the direction Fronius sees for total and per-phase power.",
           "grid_phases": "A single-phase device is reported on phase 1."
         },
         "sections": {
@@ -129,6 +129,20 @@
             "data_description": {
               "p_grid_import_sensor": "Power flowing into the device: battery charging, consumption or grid import.",
               "p_grid_export_sensor": "Power flowing out of the device: battery discharging, generation or grid export."
+            }
+          },
+          "phase_power": {
+            "name": "Per-phase power sensors",
+            "description": "Optional signed power sensors for each phase. Unconfigured phases are inferred evenly from the total power.",
+            "data": {
+              "p_grid_phase_a": "Phase A power",
+              "p_grid_phase_b": "Phase B power",
+              "p_grid_phase_c": "Phase C power"
+            },
+            "data_description": {
+              "p_grid_phase_a": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used for both single- and three-phase connections.",
+              "p_grid_phase_b": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used only for three-phase connections.",
+              "p_grid_phase_c": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used only for three-phase connections."
             }
           }
         }
@@ -317,7 +331,7 @@
         },
         "data_description": {
           "p_grid_sensor": "Leave empty if you use separate inflow/outflow sensors below.",
-          "p_grid_invert": "Reverses the direction Fronius sees.",
+          "p_grid_invert": "Reverses the direction Fronius sees for total and per-phase power.",
           "grid_phases": "A single-phase device is reported on phase 1."
         },
         "sections": {
@@ -331,6 +345,20 @@
             "data_description": {
               "p_grid_import_sensor": "Power flowing into the device: battery charging, consumption or grid import.",
               "p_grid_export_sensor": "Power flowing out of the device: battery discharging, generation or grid export."
+            }
+          },
+          "phase_power": {
+            "name": "Per-phase power sensors",
+            "description": "Optional signed power sensors for each phase. Unconfigured phases are inferred evenly from the total power.",
+            "data": {
+              "p_grid_phase_a": "Phase A power",
+              "p_grid_phase_b": "Phase B power",
+              "p_grid_phase_c": "Phase C power"
+            },
+            "data_description": {
+              "p_grid_phase_a": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used for both single- and three-phase connections.",
+              "p_grid_phase_b": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used only for three-phase connections.",
+              "p_grid_phase_c": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used only for three-phase connections."
             }
           }
         }

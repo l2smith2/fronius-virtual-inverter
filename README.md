@@ -161,6 +161,10 @@ reporting the battery's power, fixes that.
 1. **Add Integration → Fronius Virtual Inverter → Virtual smart meter**
 2. Name it (e.g. `AC Battery` — also its serial number), choose **Meter position: External generator**, keep port **502**, and keep the suggested unit ID (**241** when your grid meter is on 240). Both meters share HA-IP:502.
 3. Pick your **battery power sensor** — positive while discharging. If your battery has separate charge and discharge sensors, open **Separate inflow/outflow sensors** and use *Inflow* = charging, *Outflow* = discharging.
+   For a three-phase meter, choose **Three phase** and optionally map signed
+   **Phase A/B/C power** sensors under **Per-phase power sensors**. Any phase
+   without a sensor is inferred evenly from the total; with none configured,
+   the total is split equally across all active phases.
 
 **On the Fronius inverter**, add a secondary meter of type Fronius Smart Meter IP
 at your Home Assistant's IP address with Modbus address **241**, and choose the

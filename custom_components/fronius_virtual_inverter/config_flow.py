@@ -207,6 +207,9 @@ def _meter_power_schema(values: dict[str, Any]) -> vol.Schema:
         vol.Required("meter_split"): _split_section(
             values, CONF_P_GRID_IMPORT_SENSOR, CONF_P_GRID_EXPORT_SENSOR
         ),
+        vol.Required("phase_power"): _split_section(
+            values, *(phase_key("p_grid", phase) for phase in PHASES)
+        ),
     })
 
 
