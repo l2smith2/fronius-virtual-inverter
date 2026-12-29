@@ -16,6 +16,7 @@ from .const import (
     CONF_ENTRY_TYPE,
     CONF_GRID_CT_RATING,
     CONF_GRID_PHASES,
+    CONF_METER_FREQUENCY_SENSOR,
     CONF_METER_ROLE,
     CONF_MODBUS_ADDRESS,
     CONF_MODBUS_ENABLED,
@@ -39,6 +40,7 @@ from .const import (
     DOMAIN,
     ENTRY_TYPE_METER,
     METER_ROLE_GENERATOR,
+    METER_PHASE_QUANTITIES,
     PHASE_QUANTITIES,
     PHASES,
     phase_key,
@@ -192,11 +194,50 @@ class FroniusVirtualInverterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # meter at a generator reads production as power flowing to the grid.
         if power is not None and not split and cfg.get(CONF_METER_ROLE) == METER_ROLE_GENERATOR:
             power = -power
-        return {
+        phases = 3 if cfg.get(CONF_GRID_PHASES) == "3" else 1
+        phase_invert = cfg.get(CONF_P_GRID_INVERT, False)
+        if not split and cfg.get(CONF_METER_ROLE) == METER_ROLE_GENERATOR:
+            phase_invert = not phase_invert
+        phase_values: dict[str, float | None] = {}
+        for phase in PHASES[:phases]:
+            for prefix, data_prefix in METER_PHASE_QUANTITIES.items():
+                sensor_prefix = prefix
+                if phase_invert and prefix == "energy_import":
+                    sensor_prefix = "energy_export"
+                elif phase_invert and prefix == "energy_export":
+                    sensor_prefix = "energy_import"
+                value = get_sensor_value(
+                    self.hass,
+                    cfg.get(phase_key(sensor_prefix, phase)),
+                    fraction=prefix == "power_factor",
+                )
+                if value is not None and phase_invert and prefix in ("p_grid", "i_grid", "q_grid"):
+                    value = -value
+                phase_values[f"{data_prefix}_{phase.upper()}"] = value
+        phase_powers = {
+            f"P_Grid_{phase.upper()}": phase_values.get(f"P_Grid_{phase.upper()}")
+            for phase in PHASES[:phases]
+        }
+        if any(value is not None for value in phase_powers.values()):
+            if power is None:
+                power = sum(value for value in phase_powers.values() if value is not None)
+            missing = sum(value is None for value in phase_powers.values())
+            if missing:
+                remainder = (
+                    power - sum(value for value in phase_powers.values() if value is not None)
+                ) / missing
+                for key, value in phase_powers.items():
+                    if value is None:
+                        phase_values[key] = remainder
+        frequency = get_sensor_value(self.hass, cfg.get(CONF_METER_FREQUENCY_SENSOR))
+        data = {
             "P_Grid": power,
-            "grid_phases": 3 if cfg.get(CONF_GRID_PHASES) == "3" else 1,
+            "frequency": 50.0 if frequency is None else frequency,
+            "grid_phases": phases,
             "modbus_address": int(cfg.get(CONF_MODBUS_ADDRESS, DEFAULT_MODBUS_ADDRESS)),
         }
+        data.update(phase_values)
+        return data
 
     def _integrate_energy(self, data: dict[str, Any]) -> None:
         """Accumulate energy over the real time elapsed since the last sample."""

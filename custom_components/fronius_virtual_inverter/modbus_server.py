@@ -100,20 +100,21 @@ class SunSpecMeter:
         va = [abs(ph.s) if ph else 0.0 for ph in phases]
         var = [ph.q if ph else 0.0 for ph in phases]
         pf = [ph.pf if ph else 1.0 for ph in phases]
-        share = [1 / len(m.phases) if ph else 0.0 for ph in phases]
+        wh_exp = list(m.wh_exp_phases) + [0.0] * (3 - len(m.wh_exp_phases))
+        wh_imp = list(m.wh_imp_phases) + [0.0] * (3 - len(m.wh_imp_phases))
         ll = [(volts[a] + volts[b]) / 2 * math.sqrt(3) for a, b in ((0, 1), (1, 2), (2, 0))]
 
         floats = [
             m.i, *amps,
             sum(v for v, ph in zip(volts, phases, strict=True) if ph) / len(m.phases), *volts,
             sum(ll) / 3, *ll,
-            50.0,
+            m.frequency,
             m.p, *watts,
             sum(va), *va,
             m.q, *var,
             m.pf, *pf,
-            m.wh_exp, *(m.wh_exp * k for k in share),
-            m.wh_imp, *(m.wh_imp * k for k in share),
+            m.wh_exp, *wh_exp,
+            m.wh_imp, *wh_imp,
             *([0.0] * 24),  # VAh and VArh counters
         ]
         return (

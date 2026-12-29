@@ -50,10 +50,12 @@ DEFAULT_MODBUS_ADDRESS = 240
 
 # Where a standalone virtual meter sits, as configured on the Fronius side
 CONF_METER_ROLE = "meter_role"
+CONF_METER_SOURCE_DEVICE = "meter_source_device"
 METER_ROLE_GENERATOR = "generator"  # "External generator" — e.g. an AC-coupled battery
 METER_ROLE_LOAD = "load"  # "Consumption path" / subload
 METER_ROLE_GRID = "grid"  # "Feed-in point" (primary meter)
 METER_ROLES = (METER_ROLE_GENERATOR, METER_ROLE_LOAD, METER_ROLE_GRID)
+CONF_METER_FREQUENCY_SENSOR = "meter_frequency_sensor"
 
 # Fronius device type for GEN24 hybrid
 FRONIUS_DEVICE_TYPE = 1  # DT=1 = Hybrid inverter (GEN24)
@@ -85,6 +87,12 @@ PHASE_QUANTITIES: dict[str, str] = {
     "v_grid": "V_Grid",  # V
     "power_factor": "PF_Grid",
     "q_grid": "Q_Grid",  # var
+}
+METER_PHASE_QUANTITIES: dict[str, str] = {
+    **PHASE_QUANTITIES,
+    "s_grid": "S_Grid",  # VA
+    "energy_import": "E_Grid_Import",  # Wh
+    "energy_export": "E_Grid_Export",  # Wh
 }
 
 

@@ -54,6 +54,75 @@ def test_three_phase_split_and_non_ascii_serial() -> None:
     assert block[(40052 - BLOCK_START) * 2 :].startswith(b"Zuhause S?d")
 
 
+def test_three_phase_sensor_values_are_preserved() -> None:
+    block = _meter(
+        {
+            "P_Grid": 3000.0,
+            "P_Grid_A": 1200.0,
+            "P_Grid_B": 900.0,
+            "P_Grid_C": 900.0,
+            "grid_phases": 3,
+        }
+    ).register_block()
+    assert [_float(block, a) for a in (40099, 40101, 40103)] == [1200.0, 900.0, 900.0]
+
+
+def test_shelly_three_phase_values_preserve_mixed_directions() -> None:
+    data = {"P_Grid": 109.53, "grid_phases": 3, "frequency": 49.98}
+    for phase, power, current in (
+        ("A", 342.9, 1.43),
+        ("B", -718.2, 2.99),
+        ("C", 484.8, 2.02),
+    ):
+        data.update({
+            f"P_Grid_{phase}": power,
+            f"I_Grid_{phase}": current,
+            f"V_Grid_{phase}": 240.0,
+            f"Q_Grid_{phase}": 0.0,
+        })
+
+    block = _meter(data).register_block()
+    assert _float(block, 40095) == pytest.approx(49.98)
+    assert _float(block, 40097) == pytest.approx(109.53)
+    assert [_float(block, address) for address in (40099, 40101, 40103)] == pytest.approx(
+        [342.9, -718.2, 484.8]
+    )
+    assert [_float(block, address) for address in (40073, 40075, 40077)] == pytest.approx(
+        [1.43, -2.99, 2.02]
+    )
+    assert _float(block, 40071) == pytest.approx(6.44)
+    assert _float(block, 40105) == pytest.approx(1545.6)
+    assert _float(block, 40107) == pytest.approx(343.2)
+    assert _float(block, 40109) == pytest.approx(717.6)
+    assert _float(block, 40125) == pytest.approx(1.0)
+    assert _float(block, 40121) == pytest.approx(0.071)
+
+
+def test_shelly_apparent_power_power_factor_and_phase_energy() -> None:
+    data = {"P_Grid": 100.0, "grid_phases": 3, "_tot_wh_imp": 10.0, "_tot_wh_exp": 20.0}
+    for phase, power, apparent, pf, imported, exported in (
+        ("A", -36.0, 254.0, 0.12, 5_460_890.0, 7_220.0),
+        ("B", 50.0, 60.0, 0.83, 1_000.0, 300.0),
+        ("C", 86.0, 100.0, 0.86, 2_000.0, 500.0),
+    ):
+        data.update({
+            f"P_Grid_{phase}": power,
+            f"S_Grid_{phase}": apparent,
+            f"PF_Grid_{phase}": pf,
+            f"E_Grid_Import_{phase}": imported,
+            f"E_Grid_Export_{phase}": exported,
+        })
+
+    block = _meter(data).register_block()
+    assert _float(block, 40105) == pytest.approx(414.0)
+    assert _float(block, 40107) == pytest.approx(254.0)
+    assert _float(block, 40123) == pytest.approx(0.12)
+    assert _float(block, 40129) == pytest.approx(8_020.0)
+    assert _float(block, 40131) == pytest.approx(7_220.0)
+    assert _float(block, 40137) == pytest.approx(5_463_890.0)
+    assert _float(block, 40139) == pytest.approx(5_460_890.0)
+
+
 def test_read_window() -> None:
     meter = _meter({"P_Grid": 1.0})
     block = meter.register_block()
