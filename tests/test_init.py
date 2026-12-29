@@ -15,9 +15,14 @@ from homeassistant.core import HomeAssistant
 from custom_components.fronius_virtual_inverter import async_migrate_entry
 from custom_components.fronius_virtual_inverter.const import (
     CONF_ENTRY_TYPE,
+    CONF_GRID_PHASES,
+    CONF_METER_FREQUENCY_SENSOR,
+    CONF_METER_ROLE,
+    CONF_P_GRID_SENSOR,
     DOMAIN,
     ENTRY_TYPE_INVERTER,
     ENTRY_TYPE_METER,
+    phase_key,
 )
 
 PKG = "custom_components.fronius_virtual_inverter"
@@ -191,6 +196,79 @@ async def test_battery_meter_shares_port_with_inverter(
     assert await hass.config_entries.async_unload(battery.entry_id)
     assert await hass.config_entries.async_unload(inverter.entry_id)
     assert await reader.read() == b""
+    writer.close()
+
+
+async def test_shelly_meter_serves_three_phase_measurements(
+    hass: HomeAssistant, socket_enabled, unused_tcp_port_factory
+) -> None:
+    modbus_port = unused_tcp_port_factory()
+    values = {
+        "a": (-36.0, 1.08, 235.0, 254.0, 0.12, 5460.89, 7.22),
+        "b": (50.0, 0.25, 240.0, 60.0, 0.83, 1.0, 0.3),
+        "c": (86.0, 0.42, 240.0, 100.0, 0.86, 2.0, 0.5),
+    }
+    total_power = "sensor.shellypro3em_c8f09e895140_total_active_power"
+    frequency = "sensor.shellypro3em_c8f09e895140_phase_a_frequency"
+    hass.states.async_set(total_power, "100", {"unit_of_measurement": "W"})
+    hass.states.async_set(frequency, "50", {"unit_of_measurement": "Hz"})
+    options = {
+        CONF_METER_ROLE: "grid",
+        "modbus_port": modbus_port,
+        "modbus_address": 240,
+        CONF_P_GRID_SENSOR: total_power,
+        CONF_GRID_PHASES: "3",
+        CONF_METER_FREQUENCY_SENSOR: frequency,
+    }
+    phase_sensor_fields = (
+        ("p_grid", "active_power", "W"),
+        ("i_grid", "current", "A"),
+        ("v_grid", "voltage", "V"),
+        ("s_grid", "apparent_power", "VA"),
+        ("power_factor", "power_factor", None),
+        ("energy_import", "total_active_energy", "kWh"),
+        ("energy_export", "total_active_returned_energy", "kWh"),
+    )
+    for phase, measurements in values.items():
+        for (prefix, entity_suffix, unit), sensor_value in zip(
+            phase_sensor_fields, measurements, strict=True
+        ):
+            entity_id = (
+                f"sensor.shellypro3em_c8f09e895140_phase_{phase}_{entity_suffix}"
+            )
+            attributes = {"unit_of_measurement": unit} if unit else {}
+            hass.states.async_set(entity_id, str(sensor_value), attributes)
+            options[phase_key(prefix, phase)] = entity_id
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        minor_version=2,
+        title="Shelly meter",
+        data={CONF_ENTRY_TYPE: ENTRY_TYPE_METER, "name": "Shelly meter"},
+        options=options,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    reader, writer = await asyncio.open_connection("127.0.0.1", modbus_port)
+    assert await _modbus_float(reader, writer, 240, 40095) == pytest.approx(50.0)
+    assert await _modbus_float(reader, writer, 240, 40097) == pytest.approx(100.0)
+    assert await _modbus_float(reader, writer, 240, 40099) == pytest.approx(-36.0)
+    assert await _modbus_float(reader, writer, 240, 40073) == pytest.approx(-1.08)
+    assert await _modbus_float(reader, writer, 240, 40071) == pytest.approx(1.75)
+    assert await _modbus_float(reader, writer, 240, 40105) == pytest.approx(414.0)
+    assert await _modbus_float(reader, writer, 240, 40107) == pytest.approx(254.0)
+    assert await _modbus_float(reader, writer, 240, 40123) == pytest.approx(0.12)
+    assert await _modbus_float(reader, writer, 240, 40113) == pytest.approx(0.0)
+    assert await _modbus_float(reader, writer, 240, 40129) == pytest.approx(8020.0)
+    assert await _modbus_float(reader, writer, 240, 40131) == pytest.approx(7220.0)
+    assert await _modbus_float(reader, writer, 240, 40137) == pytest.approx(5463890.0)
+    assert await _modbus_float(reader, writer, 240, 40139) == pytest.approx(5460890.0)
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await reader.read()
     writer.close()
 
 

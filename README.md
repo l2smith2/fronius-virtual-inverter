@@ -124,7 +124,7 @@ That's all PV surplus charging needs. The Wattpilot will discover the virtual in
 
 | Virtual inverter | Virtual smart meter |
 |---|---|
-| General — display name, HTTP port, update interval | Meter — position, Modbus port & unit ID, update interval |
+| General — display name, HTTP port, update interval | Meter — Shelly device, position, Modbus settings |
 | Grid & solar sensors | Meter power sensor |
 | Battery & house load | |
 | Load balancing — per-phase sensors | |
@@ -162,9 +162,19 @@ reporting the battery's power, fixes that.
 2. Name it (e.g. `AC Battery` — also its serial number), choose **Meter position: External generator**, keep port **502**, and keep the suggested unit ID (**241** when your grid meter is on 240). Both meters share HA-IP:502.
 3. Pick your **battery power sensor** — positive while discharging. If your battery has separate charge and discharge sensors, open **Separate inflow/outflow sensors** and use *Inflow* = charging, *Outflow* = discharging.
    For a three-phase meter, choose **Three phase** and optionally map signed
-   **Phase A/B/C power** sensors under **Per-phase power sensors**. Any phase
-   without a sensor is inferred evenly from the total; with none configured,
-   the total is split equally across all active phases.
+   **Phase A/B/C power** sensors under **Per-phase sensors**. Any phase without
+   a power sensor is inferred from the total; with none configured, the total
+   is split equally across active phases. Current, voltage, power factor,
+   reactive power and frequency sensors are optional.
+
+   For a **Shelly Pro 3EM**, select the Shelly device in the meter setup. The
+   integration automatically maps its total power and available per-phase
+   power, current, voltage, apparent power, power factor, frequency and energy
+   sensors. Apparent power and power factor are derived if their sensors are
+   unavailable; reactive power defaults to zero and frequency to 50 Hz. For
+   each energy direction, Shelly's counters are used when every active phase
+   has that sensor; otherwise energy is integrated from power. The mapped
+   sensors can be changed under **Configure → Meter power**.
 
 **On the Fronius inverter**, add a secondary meter of type Fronius Smart Meter IP
 at your Home Assistant's IP address with Modbus address **241**, and choose the

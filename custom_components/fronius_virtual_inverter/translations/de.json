@@ -94,12 +94,14 @@
         "description": "Emuliert einen Fronius Smart Meter IP über Modbus TCP. Füge nach der Einrichtung am Fronius-Wechselrichter unter der IP-Adresse dieses Home Assistants einen Smart Meter IP mit der unten angegebenen Geräteadresse hinzu.",
         "data": {
           "name": "Name",
+          "meter_source_device": "Shelly-Pro-3EM-Gerät (optional)",
           "meter_role": "Zählerposition",
           "modbus_port": "Modbus-TCP-Port",
           "modbus_address": "Modbus-Geräteadresse"
         },
         "data_description": {
           "name": "Wird auch als Seriennummer des Zählers verwendet.",
+          "meter_source_device": "Wähle einen Shelly Pro 3EM aus, um Gesamtleistung, Phasenleistung, Strom, Spannung, Scheinleistung, Leistungsfaktor, Frequenz und Energie je Phase automatisch zuzuordnen, sofern verfügbar. Beim Ändern oder Entfernen werden die Zählersensoren zurückgesetzt.",
           "meter_role": "Position, an der der Fronius-Wechselrichter diesen Zähler verwendet. Für eine AC-gekoppelte Batterie „Externer Generator“ auswählen und am Fronius dieselbe Position einstellen.",
           "modbus_port": "Fronius verwendet Port 502. Mehrere virtuelle Zähler können denselben Port verwenden.",
           "modbus_address": "Muss auf diesem Port eindeutig sein. Der netzseitige Smart Meter des virtuellen Wechselrichters verwendet standardmäßig 240."
@@ -107,14 +109,16 @@
       },
       "meter_power": {
         "title": "Zählerleistung",
-        "description": "Die Leistung, die durch diesen Zähler fließt. Bei einem vorzeichenbehafteten Sensor bedeutet positiv {positive} und negativ {negative}.\n\nPrüfe nach der Einrichtung den Zähler in der Fronius-Weboberfläche oder in Solar.web. Wenn die Leistungsrichtung falsch ist, aktiviere „Vorzeichen umkehren“.",
+        "description": "Alle Messwerte für diesen Zähler sind optional. Bei einem vorzeichenbehafteten Leistungssensor bedeutet positiv {positive} und negativ {negative}. Ohne Frequenzsensor werden 50 Hz verwendet.\n\nPrüfe nach der Einrichtung den Zähler in der Fronius-Weboberfläche oder in Solar.web. Wenn die Leistungsrichtung falsch ist, aktiviere „Vorzeichen umkehren“.",
         "data": {
           "p_grid_sensor": "Leistungssensor",
+          "meter_frequency_sensor": "Frequenzsensor",
           "p_grid_invert": "Vorzeichen umkehren",
           "grid_phases": "Phasen"
         },
         "data_description": {
           "p_grid_sensor": "Leer lassen, wenn unten separate Sensoren für Zu- und Abfluss verwendet werden.",
+          "meter_frequency_sensor": "Optional. Standardwert: 50 Hz.",
           "p_grid_invert": "Kehrt die von Fronius erkannte Richtung der Gesamt- und Phasenleistungen um.",
           "grid_phases": "Ein einphasiger Zähler wird auf Phase 1 gemeldet."
         },
@@ -132,12 +136,33 @@
             }
           },
           "phase_power": {
-            "name": "Leistungssensoren je Phase",
-            "description": "Optionale vorzeichenbehaftete Leistungssensoren für die einzelnen Phasen. Nicht konfigurierte Phasen werden gleichmäßig aus der Gesamtleistung abgeleitet.",
+            "name": "Sensoren je Phase",
+            "description": "Optionale Sensoren für Wirk-, Schein- und Blindleistung, Strom, Spannung, Leistungsfaktor und Energie je Phase. Fehlende Phasenwirkleistungen werden gleichmäßig aus der Gesamtleistung abgeleitet.",
             "data": {
               "p_grid_phase_a": "Leistung Phase A",
+              "i_grid_phase_a": "Strom Phase A",
+              "v_grid_phase_a": "Spannung Phase A",
+              "power_factor_phase_a": "Leistungsfaktor Phase A",
+              "q_grid_phase_a": "Blindleistung Phase A",
+              "s_grid_phase_a": "Scheinleistung Phase A",
+              "energy_import_phase_a": "Energiebezug Phase A",
+              "energy_export_phase_a": "Einspeiseenergie Phase A",
               "p_grid_phase_b": "Leistung Phase B",
-              "p_grid_phase_c": "Leistung Phase C"
+              "i_grid_phase_b": "Strom Phase B",
+              "v_grid_phase_b": "Spannung Phase B",
+              "power_factor_phase_b": "Leistungsfaktor Phase B",
+              "q_grid_phase_b": "Blindleistung Phase B",
+              "s_grid_phase_b": "Scheinleistung Phase B",
+              "energy_import_phase_b": "Energiebezug Phase B",
+              "energy_export_phase_b": "Einspeiseenergie Phase B",
+              "p_grid_phase_c": "Leistung Phase C",
+              "i_grid_phase_c": "Strom Phase C",
+              "v_grid_phase_c": "Spannung Phase C",
+              "power_factor_phase_c": "Leistungsfaktor Phase C",
+              "q_grid_phase_c": "Blindleistung Phase C",
+              "s_grid_phase_c": "Scheinleistung Phase C",
+              "energy_import_phase_c": "Energiebezug Phase C",
+              "energy_export_phase_c": "Einspeiseenergie Phase C"
             },
             "data_description": {
               "p_grid_phase_a": "Dieselbe Vorzeichenkonvention wie beim Hauptleistungssensor verwenden; bei separaten Zu-/Abflusssensoren bedeutet positiv Zufluss. Wird bei ein- und dreiphasigen Anschlüssen verwendet.",
@@ -172,7 +197,7 @@
           "battery": "Batterie und Hausverbrauch",
           "load_balancing": "Lastmanagement: Phasensensoren",
           "modbus": "Smart Meter IP (Modbus TCP)",
-          "meter": "Zähler: Position, Modbus-Port und Geräteadresse, Aktualisierungsintervall",
+          "meter": "Zähler: Shelly-Gerät, Position und Modbus-Einstellungen",
           "meter_power": "Zählerleistungssensor"
         }
       },
@@ -309,12 +334,14 @@
         "title": "Zähler",
         "description": "Änderungen an Position, Port oder Geräteadresse müssen auch am Fronius-Wechselrichter vorgenommen werden.",
         "data": {
+          "meter_source_device": "Shelly-Pro-3EM-Gerät (optional)",
           "meter_role": "Zählerposition",
           "modbus_port": "Modbus-TCP-Port",
           "modbus_address": "Modbus-Geräteadresse",
           "update_interval": "Aktualisierungsintervall"
         },
         "data_description": {
+          "meter_source_device": "Wähle einen Shelly Pro 3EM aus, um Gesamtleistung, Phasenleistung, Strom, Spannung, Scheinleistung, Leistungsfaktor, Frequenz und Energie je Phase automatisch zuzuordnen, sofern verfügbar. Beim Ändern oder Entfernen werden die Zählersensoren zurückgesetzt.",
           "meter_role": "Position, an der der Fronius-Wechselrichter diesen Zähler verwendet. Für eine AC-gekoppelte Batterie „Externer Generator“ auswählen und am Fronius dieselbe Position einstellen.",
           "modbus_port": "Fronius verwendet Port 502. Mehrere virtuelle Zähler können denselben Port verwenden.",
           "modbus_address": "Muss auf diesem Port eindeutig sein. Der netzseitige Smart Meter des virtuellen Wechselrichters verwendet standardmäßig 240.",
@@ -323,14 +350,16 @@
       },
       "meter_power": {
         "title": "Zählerleistung",
-        "description": "Die Leistung, die durch diesen Zähler fließt. Bei einem vorzeichenbehafteten Sensor bedeutet positiv {positive} und negativ {negative}.\n\nPrüfe nach der Einrichtung den Zähler in der Fronius-Weboberfläche oder in Solar.web. Wenn die Leistungsrichtung falsch ist, aktiviere „Vorzeichen umkehren“.",
+        "description": "Alle Messwerte für diesen Zähler sind optional. Bei einem vorzeichenbehafteten Leistungssensor bedeutet positiv {positive} und negativ {negative}. Ohne Frequenzsensor werden 50 Hz verwendet.\n\nPrüfe nach der Einrichtung den Zähler in der Fronius-Weboberfläche oder in Solar.web. Wenn die Leistungsrichtung falsch ist, aktiviere „Vorzeichen umkehren“.",
         "data": {
           "p_grid_sensor": "Leistungssensor",
+          "meter_frequency_sensor": "Frequenzsensor",
           "p_grid_invert": "Vorzeichen umkehren",
           "grid_phases": "Phasen"
         },
         "data_description": {
           "p_grid_sensor": "Leer lassen, wenn unten separate Sensoren für Zu- und Abfluss verwendet werden.",
+          "meter_frequency_sensor": "Optional. Standardwert: 50 Hz.",
           "p_grid_invert": "Kehrt die von Fronius erkannte Richtung der Gesamt- und Phasenleistungen um.",
           "grid_phases": "Ein einphasiger Zähler wird auf Phase 1 gemeldet."
         },
@@ -348,12 +377,33 @@
             }
           },
           "phase_power": {
-            "name": "Leistungssensoren je Phase",
-            "description": "Optionale vorzeichenbehaftete Leistungssensoren für die einzelnen Phasen. Nicht konfigurierte Phasen werden gleichmäßig aus der Gesamtleistung abgeleitet.",
+            "name": "Sensoren je Phase",
+            "description": "Optionale Sensoren für Wirk-, Schein- und Blindleistung, Strom, Spannung, Leistungsfaktor und Energie je Phase. Fehlende Phasenwirkleistungen werden gleichmäßig aus der Gesamtleistung abgeleitet.",
             "data": {
               "p_grid_phase_a": "Leistung Phase A",
+              "i_grid_phase_a": "Strom Phase A",
+              "v_grid_phase_a": "Spannung Phase A",
+              "power_factor_phase_a": "Leistungsfaktor Phase A",
+              "q_grid_phase_a": "Blindleistung Phase A",
+              "s_grid_phase_a": "Scheinleistung Phase A",
+              "energy_import_phase_a": "Energiebezug Phase A",
+              "energy_export_phase_a": "Einspeiseenergie Phase A",
               "p_grid_phase_b": "Leistung Phase B",
-              "p_grid_phase_c": "Leistung Phase C"
+              "i_grid_phase_b": "Strom Phase B",
+              "v_grid_phase_b": "Spannung Phase B",
+              "power_factor_phase_b": "Leistungsfaktor Phase B",
+              "q_grid_phase_b": "Blindleistung Phase B",
+              "s_grid_phase_b": "Scheinleistung Phase B",
+              "energy_import_phase_b": "Energiebezug Phase B",
+              "energy_export_phase_b": "Einspeiseenergie Phase B",
+              "p_grid_phase_c": "Leistung Phase C",
+              "i_grid_phase_c": "Strom Phase C",
+              "v_grid_phase_c": "Spannung Phase C",
+              "power_factor_phase_c": "Leistungsfaktor Phase C",
+              "q_grid_phase_c": "Blindleistung Phase C",
+              "s_grid_phase_c": "Scheinleistung Phase C",
+              "energy_import_phase_c": "Energiebezug Phase C",
+              "energy_export_phase_c": "Einspeiseenergie Phase C"
             },
             "data_description": {
               "p_grid_phase_a": "Dieselbe Vorzeichenkonvention wie beim Hauptleistungssensor verwenden; bei separaten Zu-/Abflusssensoren bedeutet positiv Zufluss. Wird bei ein- und dreiphasigen Anschlüssen verwendet.",

@@ -22,13 +22,15 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
-from homeassistant.helpers import selector
+from homeassistant.helpers import entity_registry as er, selector
 
 from .const import (
     CONF_ENTRY_TYPE,
     CONF_GRID_CT_RATING,
     CONF_GRID_PHASES,
+    CONF_METER_FREQUENCY_SENSOR,
     CONF_METER_ROLE,
+    CONF_METER_SOURCE_DEVICE,
     CONF_MODBUS_ADDRESS,
     CONF_MODBUS_ENABLED,
     CONF_MODBUS_PORT,
@@ -62,6 +64,7 @@ from .const import (
     METER_ROLE_GRID,
     METER_ROLE_LOAD,
     METER_ROLES,
+    METER_PHASE_QUANTITIES,
     PHASE_QUANTITIES,
     PHASES,
     phase_key,
@@ -104,6 +107,39 @@ _PHASE_COUNT = selector.SelectSelector(
 )
 _ROLE = selector.SelectSelector(
     selector.SelectSelectorConfig(options=list(METER_ROLES), translation_key="meter_role")
+)
+_SHELLY_DEVICE = selector.DeviceSelector({"filter": {"integration": "shelly"}})
+
+_SHELLY_SENSOR_KEYS: dict[str, tuple[str, ...]] = {
+    CONF_P_GRID_SENSOR: ("object_total_power", "total_active_power", "total_power"),
+    CONF_METER_FREQUENCY_SENSOR: ("object_phase_a_frequency", "phase_a_frequency"),
+}
+for _phase in PHASES:
+    for _prefix, _keys in {
+        "p_grid": (f"object_phase_{_phase}_power", f"phase_{_phase}_active_power"),
+        "i_grid": (f"object_phase_{_phase}_current", f"phase_{_phase}_current"),
+        "v_grid": (f"object_phase_{_phase}_voltage", f"phase_{_phase}_voltage"),
+        "s_grid": (f"object_phase_{_phase}_apparent_power", f"phase_{_phase}_apparent_power"),
+        "power_factor": (
+            f"object_phase_{_phase}_power_factor",
+            f"phase_{_phase}_power_factor",
+        ),
+        "energy_import": (
+            f"object_phase_{_phase}_total_active_energy",
+            f"phase_{_phase}_total_active_energy",
+        ),
+        "energy_export": (
+            f"object_phase_{_phase}_total_active_returned_energy",
+            f"phase_{_phase}_total_active_returned_energy",
+        ),
+    }.items():
+        _SHELLY_SENSOR_KEYS[phase_key(_prefix, _phase)] = _keys
+_METER_SENSOR_KEYS = (
+    CONF_P_GRID_SENSOR,
+    CONF_P_GRID_IMPORT_SENSOR,
+    CONF_P_GRID_EXPORT_SENSOR,
+    CONF_METER_FREQUENCY_SENSOR,
+    *(phase_key(prefix, phase) for phase in PHASES for prefix in METER_PHASE_QUANTITIES),
 )
 
 
@@ -191,6 +227,7 @@ def _meter_schema(values: dict[str, Any], *, setup: bool) -> vol.Schema:
     fields: dict[Any, Any] = {}
     if setup:
         fields[_default(CONF_NAME, values, DEFAULT_METER_NAME)] = _TEXT
+    fields[_suggest(CONF_METER_SOURCE_DEVICE, values)] = _SHELLY_DEVICE
     fields[_default(CONF_METER_ROLE, values, METER_ROLE_GENERATOR)] = _ROLE
     fields[_default(CONF_MODBUS_PORT, values, DEFAULT_MODBUS_PORT)] = _PORT
     fields[_default(CONF_MODBUS_ADDRESS, values, DEFAULT_MODBUS_ADDRESS)] = _UNIT_ID
@@ -202,15 +239,38 @@ def _meter_schema(values: dict[str, Any], *, setup: bool) -> vol.Schema:
 def _meter_power_schema(values: dict[str, Any]) -> vol.Schema:
     return vol.Schema({
         _suggest(CONF_P_GRID_SENSOR, values): _SENSOR,
+        _suggest(CONF_METER_FREQUENCY_SENSOR, values): _SENSOR,
         _default(CONF_P_GRID_INVERT, values, False): _BOOL,
         _default(CONF_GRID_PHASES, values, "1"): _PHASE_COUNT,
         vol.Required("meter_split"): _split_section(
             values, CONF_P_GRID_IMPORT_SENSOR, CONF_P_GRID_EXPORT_SENSOR
         ),
         vol.Required("phase_power"): _split_section(
-            values, *(phase_key("p_grid", phase) for phase in PHASES)
+            values,
+            *(phase_key(prefix, phase) for phase in PHASES for prefix in METER_PHASE_QUANTITIES),
         ),
     })
+
+
+def _shelly_meter_entities(hass: HomeAssistant, device_id: str) -> dict[str, str]:
+    """Map known Shelly Pro 3EM entity keys to the selected device's sensors."""
+    mapped: dict[str, str] = {}
+    for entity in er.async_entries_for_device(er.async_get(hass), device_id):
+        if (
+            entity.domain != "sensor"
+            or entity.platform != "shelly"
+            or entity.disabled_by is not None
+        ):
+            continue
+        for config_key, sensor_keys in _SHELLY_SENSOR_KEYS.items():
+            if any(
+                entity.unique_id.endswith((f"-{key}-value", f"-{key}", f"_{key}"))
+                or entity.entity_id.endswith(f"_{key}")
+                for key in sensor_keys
+            ):
+                mapped[config_key] = entity.entity_id
+                break
+    return mapped
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -353,6 +413,15 @@ class _FlowMixin:
             values, CONF_P_GRID_SENSOR, (CONF_P_GRID_IMPORT_SENSOR, CONF_P_GRID_EXPORT_SENSOR), True
         )
 
+    async def _validate_meter_power(self, values: dict[str, Any]) -> dict[str, str]:
+        """A meter can be configured from any subset of available measurements."""
+        return _power_sensor_errors(
+            values,
+            CONF_P_GRID_SENSOR,
+            (CONF_P_GRID_IMPORT_SENSOR, CONF_P_GRID_EXPORT_SENSOR),
+            False,
+        )
+
     async def _validate_battery(self, values: dict[str, Any]) -> dict[str, str]:
         return _power_sensor_errors(
             values, CONF_P_AKKU_SENSOR, (CONF_P_AKKU_CHARGE_SENSOR, CONF_P_AKKU_DISCHARGE_SENSOR), False
@@ -364,6 +433,13 @@ class _FlowMixin:
     def _meter_power_placeholders(self) -> dict[str, str]:
         positive, negative = _ROLE_SIGNS[self._values.get(CONF_METER_ROLE, METER_ROLE_GENERATOR)]
         return {"positive": positive, "negative": negative}
+
+    def _auto_map_shelly_meter_sensors(self) -> None:
+        device_id = self._values.get(CONF_METER_SOURCE_DEVICE)
+        if not device_id:
+            return
+        for key, entity_id in _shelly_meter_entities(self.hass, device_id).items():
+            self._values.setdefault(key, entity_id)
 
 
 class FroniusVirtualInverterConfigFlow(_FlowMixin, ConfigFlow, domain=DOMAIN):
@@ -436,12 +512,13 @@ class FroniusVirtualInverterConfigFlow(_FlowMixin, ConfigFlow, domain=DOMAIN):
         return self._name_errors(CONF_NAME, values[CONF_NAME]) or await self._modbus_errors(values)
 
     async def async_step_meter_power(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        self._auto_map_shelly_meter_sensors()
         return await self._form(
             "meter_power",
             _meter_power_schema,
             user_input,
             self._create,
-            self._validate_grid,
+            self._validate_meter_power,
             self._meter_power_placeholders(),
         )
 
@@ -473,6 +550,14 @@ class FroniusVirtualInverterOptionsFlow(_FlowMixin, OptionsFlow):
         data = self.config_entry.data
         return self.async_create_entry(data={k: v for k, v in self._values.items() if k not in data})
 
+    async def _save_meter(self) -> ConfigFlowResult:
+        old_device = _entry_config(self.config_entry).get(CONF_METER_SOURCE_DEVICE)
+        if self._values.get(CONF_METER_SOURCE_DEVICE) != old_device:
+            for key in _METER_SENSOR_KEYS:
+                self._values.pop(key, None)
+            self._auto_map_shelly_meter_sensors()
+        return await self._save()
+
     async def async_step_general(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._form(
             "general", partial(_inverter_schema, setup=False), user_input, self._save, self._validate_general
@@ -498,7 +583,11 @@ class FroniusVirtualInverterOptionsFlow(_FlowMixin, OptionsFlow):
 
     async def async_step_meter(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._form(
-            "meter", partial(_meter_schema, setup=False), user_input, self._save, self._modbus_errors
+            "meter",
+            partial(_meter_schema, setup=False),
+            user_input,
+            self._save_meter,
+            self._modbus_errors,
         )
 
     async def async_step_meter_power(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -507,6 +596,6 @@ class FroniusVirtualInverterOptionsFlow(_FlowMixin, OptionsFlow):
             _meter_power_schema,
             user_input,
             self._save,
-            self._validate_grid,
+            self._validate_meter_power,
             self._meter_power_placeholders(),
         )

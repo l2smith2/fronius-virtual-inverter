@@ -94,12 +94,14 @@
         "description": "Emulates a Fronius Smart Meter IP over Modbus TCP. After setup, add a Smart Meter IP on your Fronius inverter at this Home Assistant's IP address with the unit ID below.",
         "data": {
           "name": "Name",
+          "meter_source_device": "Shelly Pro 3EM device (optional)",
           "meter_role": "Meter position",
           "modbus_port": "Modbus TCP port",
           "modbus_address": "Modbus unit ID"
         },
         "data_description": {
           "name": "Also used as the meter's serial number.",
+          "meter_source_device": "Select a Shelly Pro 3EM to automatically select its total power, phase power/current/voltage/apparent power/power factor, frequency and phase energy sensors when available. Changing or clearing the device resets meter sensor selections.",
           "meter_role": "Where the Fronius inverter uses this meter. For an AC-coupled battery choose External generator, and pick the same position on the Fronius.",
           "modbus_port": "Fronius uses 502. Several virtual meters can share a port.",
           "modbus_address": "Must be unique on this port. The virtual inverter's own grid meter uses 240 by default."
@@ -107,14 +109,16 @@
       },
       "meter_power": {
         "title": "Meter power",
-        "description": "The power flowing through this meter. With a single signed sensor, positive means {positive} and negative means {negative}.\n\nAfter setup, check the meter in the Fronius web interface or Solar.web. If the power flows the wrong way, enable Invert.",
+        "description": "The measurements flowing through this meter are optional. With a single signed power sensor, positive means {positive} and negative means {negative}. Frequency defaults to 50 Hz when no sensor is selected.\n\nAfter setup, check the meter in the Fronius web interface or Solar.web. If the power flows the wrong way, enable Invert.",
         "data": {
           "p_grid_sensor": "Power sensor",
+          "meter_frequency_sensor": "Frequency sensor",
           "p_grid_invert": "Invert",
           "grid_phases": "Phases"
         },
         "data_description": {
           "p_grid_sensor": "Leave empty if you use separate inflow/outflow sensors below.",
+          "meter_frequency_sensor": "Optional. Defaults to 50 Hz.",
           "p_grid_invert": "Reverses the direction Fronius sees for total and per-phase power.",
           "grid_phases": "A single-phase device is reported on phase 1."
         },
@@ -132,12 +136,33 @@
             }
           },
           "phase_power": {
-            "name": "Per-phase power sensors",
-            "description": "Optional signed power sensors for each phase. Unconfigured phases are inferred evenly from the total power.",
+            "name": "Per-phase sensors",
+            "description": "Optional active power, current, voltage, apparent power, power factor, reactive power and energy sensors for each phase. Missing active power values are inferred evenly from total power.",
             "data": {
               "p_grid_phase_a": "Phase A power",
+              "i_grid_phase_a": "Phase A current",
+              "v_grid_phase_a": "Phase A voltage",
+              "power_factor_phase_a": "Phase A power factor",
+              "q_grid_phase_a": "Phase A reactive power",
+              "s_grid_phase_a": "Phase A apparent power",
+              "energy_import_phase_a": "Phase A imported energy",
+              "energy_export_phase_a": "Phase A exported energy",
               "p_grid_phase_b": "Phase B power",
-              "p_grid_phase_c": "Phase C power"
+              "i_grid_phase_b": "Phase B current",
+              "v_grid_phase_b": "Phase B voltage",
+              "power_factor_phase_b": "Phase B power factor",
+              "q_grid_phase_b": "Phase B reactive power",
+              "s_grid_phase_b": "Phase B apparent power",
+              "energy_import_phase_b": "Phase B imported energy",
+              "energy_export_phase_b": "Phase B exported energy",
+              "p_grid_phase_c": "Phase C power",
+              "i_grid_phase_c": "Phase C current",
+              "v_grid_phase_c": "Phase C voltage",
+              "power_factor_phase_c": "Phase C power factor",
+              "q_grid_phase_c": "Phase C reactive power",
+              "s_grid_phase_c": "Phase C apparent power",
+              "energy_import_phase_c": "Phase C imported energy",
+              "energy_export_phase_c": "Phase C exported energy"
             },
             "data_description": {
               "p_grid_phase_a": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used for both single- and three-phase connections.",
@@ -172,7 +197,7 @@
           "battery": "Battery & house load",
           "load_balancing": "Load balancing: per-phase sensors",
           "modbus": "Smart Meter IP (Modbus TCP)",
-          "meter": "Meter: position, Modbus port & unit ID, update interval",
+          "meter": "Meter: Shelly device, position, Modbus settings",
           "meter_power": "Meter power sensor"
         }
       },
@@ -309,12 +334,14 @@
         "title": "Meter",
         "description": "Changes to the position, port or unit ID also need to be made on the Fronius inverter.",
         "data": {
+          "meter_source_device": "Shelly Pro 3EM device (optional)",
           "meter_role": "Meter position",
           "modbus_port": "Modbus TCP port",
           "modbus_address": "Modbus unit ID",
           "update_interval": "Update interval"
         },
         "data_description": {
+          "meter_source_device": "Select a Shelly Pro 3EM to automatically select its total power, phase power/current/voltage/apparent power/power factor, frequency and phase energy sensors when available. Changing or clearing the device resets meter sensor selections.",
           "meter_role": "Where the Fronius inverter uses this meter. For an AC-coupled battery choose External generator, and pick the same position on the Fronius.",
           "modbus_port": "Fronius uses 502. Several virtual meters can share a port.",
           "modbus_address": "Must be unique on this port. The virtual inverter's own grid meter uses 240 by default.",
@@ -323,14 +350,16 @@
       },
       "meter_power": {
         "title": "Meter power",
-        "description": "The power flowing through this meter. With a single signed sensor, positive means {positive} and negative means {negative}.\n\nAfter setup, check the meter in the Fronius web interface or Solar.web. If the power flows the wrong way, enable Invert.",
+        "description": "The measurements flowing through this meter are optional. With a single signed power sensor, positive means {positive} and negative means {negative}. Frequency defaults to 50 Hz when no sensor is selected.\n\nAfter setup, check the meter in the Fronius web interface or Solar.web. If the power flows the wrong way, enable Invert.",
         "data": {
           "p_grid_sensor": "Power sensor",
+          "meter_frequency_sensor": "Frequency sensor",
           "p_grid_invert": "Invert",
           "grid_phases": "Phases"
         },
         "data_description": {
           "p_grid_sensor": "Leave empty if you use separate inflow/outflow sensors below.",
+          "meter_frequency_sensor": "Optional. Defaults to 50 Hz.",
           "p_grid_invert": "Reverses the direction Fronius sees for total and per-phase power.",
           "grid_phases": "A single-phase device is reported on phase 1."
         },
@@ -348,12 +377,33 @@
             }
           },
           "phase_power": {
-            "name": "Per-phase power sensors",
-            "description": "Optional signed power sensors for each phase. Unconfigured phases are inferred evenly from the total power.",
+            "name": "Per-phase sensors",
+            "description": "Optional active power, current, voltage, apparent power, power factor, reactive power and energy sensors for each phase. Missing active power values are inferred evenly from total power.",
             "data": {
               "p_grid_phase_a": "Phase A power",
+              "i_grid_phase_a": "Phase A current",
+              "v_grid_phase_a": "Phase A voltage",
+              "power_factor_phase_a": "Phase A power factor",
+              "q_grid_phase_a": "Phase A reactive power",
+              "s_grid_phase_a": "Phase A apparent power",
+              "energy_import_phase_a": "Phase A imported energy",
+              "energy_export_phase_a": "Phase A exported energy",
               "p_grid_phase_b": "Phase B power",
-              "p_grid_phase_c": "Phase C power"
+              "i_grid_phase_b": "Phase B current",
+              "v_grid_phase_b": "Phase B voltage",
+              "power_factor_phase_b": "Phase B power factor",
+              "q_grid_phase_b": "Phase B reactive power",
+              "s_grid_phase_b": "Phase B apparent power",
+              "energy_import_phase_b": "Phase B imported energy",
+              "energy_export_phase_b": "Phase B exported energy",
+              "p_grid_phase_c": "Phase C power",
+              "i_grid_phase_c": "Phase C current",
+              "v_grid_phase_c": "Phase C voltage",
+              "power_factor_phase_c": "Phase C power factor",
+              "q_grid_phase_c": "Phase C reactive power",
+              "s_grid_phase_c": "Phase C apparent power",
+              "energy_import_phase_c": "Phase C imported energy",
+              "energy_export_phase_c": "Phase C exported energy"
             },
             "data_description": {
               "p_grid_phase_a": "Use the same sign convention as the main power sensor; with separate inflow/outflow sensors, positive means inflow. Used for both single- and three-phase connections.",

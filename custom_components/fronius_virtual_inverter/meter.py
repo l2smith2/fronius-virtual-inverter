@@ -39,16 +39,19 @@ class MeterReading:
     s: float
     q: float
     pf: float
+    frequency: float
     phases: tuple[PhaseReading, ...]
     wh_imp: float
     wh_exp: float
+    wh_imp_phases: tuple[float, ...]
+    wh_exp_phases: tuple[float, ...]
 
 
 def power_factor(p: float, s: float, measured: float | None = None) -> float:
-    """Measured PF if available, else P/S, else ±1 by power direction."""
+    """Measured PF if available, else derive its magnitude from P/S."""
     if measured is not None:
         return measured
-    return round(p / s, 3) if s > 0 else (1.0 if p >= 0 else -1.0)
+    return min(1.0, round(abs(p) / abs(s), 3)) if s != 0 else 1.0
 
 
 def read_meter(data: Mapping[str, Any]) -> MeterReading:
@@ -66,10 +69,15 @@ def read_meter(data: Mapping[str, Any]) -> MeterReading:
     for x, p in zip(names, powers, strict=True):
         v_measured = data.get(f"V_Grid_{x}")
         v = v_measured or DEFAULT_GRID_VOLTAGE
+        s_measured = data.get(f"S_Grid_{x}")
         i = data.get(f"I_Grid_{x}")
         if i is None:
-            i = p / v
-        s = i * v
+            i = (abs(s_measured) / v) if s_measured is not None else p / v
+            if p < 0:
+                i = -abs(i)
+        elif p != 0:
+            i = abs(i) if p > 0 else -abs(i)
+        s = abs(s_measured) if s_measured is not None else i * v
         phases.append(
             PhaseReading(
                 p=p,
@@ -82,14 +90,32 @@ def read_meter(data: Mapping[str, Any]) -> MeterReading:
             )
         )
 
-    s_total = sum(ph.s for ph in phases)
+    s_total = sum(abs(ph.s) for ph in phases)
+    frequency = data.get("frequency")
+    imported = [data.get(f"E_Grid_Import_{phase}") for phase in names]
+    exported = [data.get(f"E_Grid_Export_{phase}") for phase in names]
+    if all(value is not None for value in imported):
+        wh_imp_phases = tuple(value for value in imported if value is not None)
+        wh_imp = sum(wh_imp_phases)
+    else:
+        wh_imp = data.get("_tot_wh_imp") or 0.0
+        wh_imp_phases = (wh_imp / len(names),) * len(names)
+    if all(value is not None for value in exported):
+        wh_exp_phases = tuple(value for value in exported if value is not None)
+        wh_exp = sum(wh_exp_phases)
+    else:
+        wh_exp = data.get("_tot_wh_exp") or 0.0
+        wh_exp_phases = (wh_exp / len(names),) * len(names)
     return MeterReading(
         p=p_total,
-        i=sum(ph.i for ph in phases),
+        i=sum(abs(ph.i) for ph in phases),
         s=s_total,
         q=sum(ph.q for ph in phases),
         pf=power_factor(p_total, s_total),
+        frequency=50.0 if frequency is None else frequency,
         phases=tuple(phases),
-        wh_imp=data.get("_tot_wh_imp") or 0.0,
-        wh_exp=data.get("_tot_wh_exp") or 0.0,
+        wh_imp=wh_imp,
+        wh_exp=wh_exp,
+        wh_imp_phases=wh_imp_phases,
+        wh_exp_phases=wh_exp_phases,
     )
